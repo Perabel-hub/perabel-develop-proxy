@@ -3,9 +3,6 @@ name: perabel-develop-proxy
 services:
   nginx:
     image: nginx:stable-alpine
-    ports:
-      - "80:80"
-      - "443:443"
     restart: unless-stopped
     network_mode: host
 
