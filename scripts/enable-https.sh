@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ ! -f certbot/conf/live/perabel-web/fullchain.pem || ! -f certbot/conf/live/perabel-web/privkey.pem ]]; then
+if ! sudo test -f certbot/conf/live/perabel-web/fullchain.pem ||! sudo test -f certbot/conf/live/perabel-web/privkey.pem; then
   echo "ERROR: perabel-web 인증서가 없습니다. 먼저 Certbot으로 발급하세요." >&2
   exit 1
 fi

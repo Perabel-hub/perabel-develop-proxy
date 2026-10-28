@@ -1,4 +1,5 @@
-name: perabel-proxy
+name: perabel-develop-proxy
+
 services:
   nginx:
     image: nginx:stable-alpine
