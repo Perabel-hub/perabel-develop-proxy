@@ -1,6 +1,8 @@
+> `api.perabel.xyz`와 `game.perabel.xyz`는 모두 중앙 backend의 3001 포트로 연결합니다. 독립 게임 서버는 공개 HTTP 대상이 아닌 내부 NATS 서비스입니다.
+
 # Perabel Nginx Gateway
 
-GCP Linux VM에서 Frontend(`front.perabel.xyz` → `127.0.0.1:3000`) 및 Game Server(`game.perabel.xyz` → `127.0.0.1:3002`)를 HTTPS로 서비스하는 독립 Nginx + Certbot 프로젝트.
+GCP Linux VM에서 Frontend(`front.perabel.xyz` → `127.0.0.1:3000`) 및 Central Backend(`game.perabel.xyz` → `127.0.0.1:3001`)를 HTTPS로 서비스하는 독립 Nginx + Certbot 프로젝트.
 
 ## 전제 조건
 
@@ -8,7 +10,7 @@ GCP Linux VM에서 Frontend(`front.perabel.xyz` → `127.0.0.1:3000`) 및 Game S
 - 두 도메인 A 레코드가 VM의 고정 공인 IPv4로 연결됨 (AAAA 레코드가 있다면 IPv6도 유효해야 함)
 - GCP VPC 방화벽의 TCP 80/443 인바운드 허용
 - 서버에서 80/443을 점유 중인 다른 Nginx/Apache/Compose 컨테이너 종료 또는 통합
-- Frontend 및 Game Server는 각각 호스트 `127.0.0.1:3000`, `127.0.0.1:3002`에서 접근 가능
+- Frontend 및 Central Backend는 각각 호스트 `127.0.0.1:3000`, `127.0.0.1:3001`에서 접근 가능
 
 ## 1. 부팅 (HTTP)
 
@@ -73,7 +75,7 @@ GCP VM 시스템 시간대를 한국 시간으로 맞추려면 `sudo timedatectl
 
 ## 다른 서비스가 Docker에 있는 경우
 
-Nginx는 `network_mode: host`라 VM host의 포트에 접근할 수 있습니다. Docker 컨테이너를 `127.0.0.1:3000:3000`, `127.0.0.1:3002:3002`처럼 호스트 루프백에 publish하고, 각 앱은 컨테이너 안에서 `0.0.0.0`로 listen해야 합니다.
+Nginx는 `network_mode: host`라 VM host의 포트에 접근할 수 있습니다. Docker 컨테이너를 `127.0.0.1:3000:3000`, `127.0.0.1:3001:3001`처럼 호스트 루프백에 publish하고, 각 앱은 컨테이너 안에서 `0.0.0.0`로 listen해야 합니다.
 
 ## 기존 api.perabel.xyz 운영 시 주의
 
@@ -88,5 +90,5 @@ docker compose exec nginx nginx -t
 docker compose exec nginx nginx -s reload
 docker compose restart nginx
 docker compose run --rm --no-deps certbot certificates
-sudo ss -lntp | grep -E ':(80|443|3000|3002)\\b'
+sudo ss -lntp | grep -E ':(80|443|3000|3001)\\b'
 ```
