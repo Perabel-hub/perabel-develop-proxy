@@ -1,8 +1,10 @@
-> `api.perabel.xyz`와 `game.perabel.xyz`는 모두 중앙 backend의 3001 포트로 연결합니다. 독립 게임 서버는 공개 HTTP 대상이 아닌 내부 NATS 서비스입니다.
+> `api.perabel.net`와 `game.perabel.net`는 모두 중앙 backend의 3001 포트로 연결합니다. 독립 게임 서버는 공개 HTTP 대상이 아닌 내부 NATS 서비스입니다.
 
 # Perabel Nginx Gateway
 
-GCP Linux VM에서 Frontend(`front.perabel.xyz` → `127.0.0.1:3000`) 및 Central Backend(`game.perabel.xyz` → `127.0.0.1:3001`)를 HTTPS로 서비스하는 독립 Nginx + Certbot 프로젝트.
+기존 `.xyz` 운영 서버에서 전환하는 경우 [도메인 이전 가이드](DOMAIN-MIGRATION.md)를 먼저 따르세요.
+
+GCP Linux VM에서 Frontend(`front.perabel.net` → `127.0.0.1:3000`) 및 Central Backend(`game.perabel.net` → `127.0.0.1:3001`)를 HTTPS로 서비스하는 독립 Nginx + Certbot 프로젝트.
 
 ## 전제 조건
 
@@ -25,11 +27,13 @@ Certbot webroot 확인:
 ```bash
 mkdir -p certbot/www/.well-known/acme-challenge
 echo works > certbot/www/.well-known/acme-challenge/test
-curl -f http://front.perabel.xyz/.well-known/acme-challenge/test
-curl -f http://game.perabel.xyz/.well-known/acme-challenge/test
+curl -f http://perabel.net/.well-known/acme-challenge/test
+curl -f http://api.perabel.net/.well-known/acme-challenge/test
+curl -f http://front.perabel.net/.well-known/acme-challenge/test
+curl -f http://game.perabel.net/.well-known/acme-challenge/test
 ```
 
-두 URL 모두 `works` 가 반환되어야 합니다. 파일은 확인 후 삭제합니다.
+네 URL 모두 `works` 가 반환되어야 합니다. 파일은 확인 후 삭제합니다.
 
 ## 2. SSL 인증서 최초 발급
 
@@ -38,8 +42,8 @@ curl -f http://game.perabel.xyz/.well-known/acme-challenge/test
 ```bash
 docker compose run --rm --no-deps certbot certonly \
   --webroot -w /var/www/certbot \
-  --cert-name perabel-web \
-  -d front.perabel.xyz -d game.perabel.xyz \
+  --cert-name perabel-net-web \
+  -d perabel.net -d front.perabel.net -d game.perabel.net -d api.perabel.net \
   --email EMAIL@example.com --agree-tos --no-eff-email --non-interactive
 ```
 
@@ -47,8 +51,10 @@ docker compose run --rm --no-deps certbot certonly \
 
 ```bash
 ./scripts/enable-https.sh
-curl -I https://front.perabel.xyz
-curl -I https://game.perabel.xyz
+curl -I https://perabel.net
+curl -I https://api.perabel.net
+curl -I https://front.perabel.net
+curl -I https://game.perabel.net
 ```
 
 백엔드가 아직 실행되지 않았다면 HTTPS는 성공해도 502가 반환될 수 있습니다.
@@ -77,9 +83,9 @@ GCP VM 시스템 시간대를 한국 시간으로 맞추려면 `sudo timedatectl
 
 Nginx는 `network_mode: host`라 VM host의 포트에 접근할 수 있습니다. Docker 컨테이너를 `127.0.0.1:3000:3000`, `127.0.0.1:3001:3001`처럼 호스트 루프백에 publish하고, 각 앱은 컨테이너 안에서 `0.0.0.0`로 listen해야 합니다.
 
-## 기존 api.perabel.xyz 운영 시 주의
+## 기존 Nginx 운영 시 주의
 
-동일 VM에서 기존 Nginx가 80/443을 점유한다면 중지 전 `api.perabel.xyz`용 `server` 블록과 인증서 경로를 이 Nginx에 이관해야 API가 계속 작동합니다. 기존 API 인증서를 중복 발급하지 말고 인증서 저장 경로 및 갱신 절차를 점검하세요.
+동일 VM에서 기존 Nginx가 80/443을 점유한다면 중지 전 `api.perabel.net`용 `server` 블록과 인증서 경로를 이 Nginx에 이관해야 API가 계속 작동합니다. 기존 API 인증서를 중복 발급하지 말고 인증서 저장 경로 및 갱신 절차를 점검하세요.
 
 ## 운영 명령
 

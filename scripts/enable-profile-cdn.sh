@@ -5,8 +5,8 @@ target=nginx/conf.d/profile-cdn.conf
 case "${1:-}" in
   http) template=nginx/templates/profile-cdn-http.conf ;;
   https)
-    sudo test -f certbot/conf/live/perabel-profile-cdn/fullchain.pem
-    sudo test -f certbot/conf/live/perabel-profile-cdn/privkey.pem
+    sudo test -f certbot/conf/live/perabel-net-profile-cdn/fullchain.pem
+    sudo test -f certbot/conf/live/perabel-net-profile-cdn/privkey.pem
     template=nginx/templates/profile-cdn-https.conf ;;
   *) echo "Usage: bash scripts/enable-profile-cdn.sh http|https" >&2; exit 1 ;;
 esac
