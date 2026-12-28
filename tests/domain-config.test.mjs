@@ -16,8 +16,11 @@ test('HTTP and HTTPS configurations expose the four new web certificate domains 
 
 test('apex preserves the path at the canonical frontend and API/game use the central backend', () => {
   const config = read('nginx/templates/https.conf');
-  assert.match(config, /server_name perabel\.net;[\s\S]*?return 301 https:\/\/front\.perabel\.net\$request_uri;/);
-  assert.match(config, /server_name front\.perabel\.net;[\s\S]*?proxy_pass http:\/\/127\.0\.0\.1:3000;/);
+  assert.equal(read('nginx/conf.d/perabel.conf'), config);
+  assert.ok(!config.includes('https://front.perabel.net'));
+  const block = host => config.split('server_name ' + host + ';')[1].split('\n}')[0];
+  assert.ok(block('perabel.net').includes('proxy_pass http://127.0.0.1:3000;'));
+  assert.ok(block('front.perabel.net').includes('return 302 https://perabel.net$request_uri$legacy_suffix;'));
   assert.match(config, /server_name api\.perabel\.net game\.perabel\.net;[\s\S]*?proxy_pass http:\/\/127\.0\.0\.1:3001;/);
   assert.equal((config.match(/ssl_certificate\s+\/etc\/letsencrypt\/live\/perabel-net-web\/fullchain\.pem;/g) || []).length, 3);
   assert.ok(read('scripts/enable-https.sh').includes('live/perabel-net-web/fullchain.pem'));
