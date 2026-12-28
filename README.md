@@ -4,12 +4,12 @@
 
 기존 `.xyz` 운영 서버에서 전환하는 경우 [도메인 이전 가이드](DOMAIN-MIGRATION.md)를 먼저 따르세요.
 
-GCP Linux VM에서 Frontend(`front.perabel.net` → `127.0.0.1:3000`) 및 Central Backend(`game.perabel.net` → `127.0.0.1:3001`)를 HTTPS로 서비스하는 독립 Nginx + Certbot 프로젝트.
+GCP Linux VM에서 Frontend(`perabel.net`, `front.perabel.net` → `127.0.0.1:3000`, `develop.perabel.net` → `127.0.0.1:3002`) 및 Central Backend(`game.perabel.net` → `127.0.0.1:3001`)를 HTTPS로 서비스하는 독립 Nginx + Certbot 프로젝트.
 
 ## 전제 조건
 
 - Docker Engine + Docker Compose 플러그인 설치
-- 두 도메인 A 레코드가 VM의 고정 공인 IPv4로 연결됨 (AAAA 레코드가 있다면 IPv6도 유효해야 함)
+- 모든 도메인 A 레코드가 VM의 고정 공인 IPv4로 연결됨 (AAAA 레코드가 있다면 IPv6도 유효해야 함)
 - GCP VPC 방화벽의 TCP 80/443 인바운드 허용
 - 서버에서 80/443을 점유 중인 다른 Nginx/Apache/Compose 컨테이너 종료 또는 통합
 - Frontend 및 Central Backend는 각각 호스트 `127.0.0.1:3000`, `127.0.0.1:3001`에서 접근 가능
@@ -47,11 +47,34 @@ docker compose run --rm --no-deps certbot certonly \
   --email EMAIL@example.com --agree-tos --no-eff-email --non-interactive
 ```
 
-## 3. HTTPS 활성화
+## 3. 개발 도메인 준비 및 HTTPS 활성화
+
+기존 운영 서버는 프록시 PR 병합 전에 아래 절차를 진행합니다. 기존 HTTPS 설정을 HTTP 전용 파일로 덮어쓰지 마세요.
+
+1. frontend 변경을 master에 병합하고 배포 성공 후 해당 master에서 develop을 생성합니다. develop 배포가 실행되지 않으면 Actions에서 develop으로 수동 실행합니다. VM에서 두 포트의 응답을 확인합니다.
+2. develop.perabel.net A 레코드를 같은 VM으로 연결합니다. 개발 사이트도 공개되며 기본 API와 게임 서버는 운영과 공유합니다. 백엔드의 허용 Origin 및 로그인 콜백을 확인합니다.
+3. VM의 프록시 저장소 루트에서 별도 인증서를 발급합니다. 기존 HTTP 서버가 challenge에 응답하는지 먼저 확인하세요. 실패하면 현재 80 포트 블록의 server_name에 develop.perabel.net을 추가하고 nginx -t 후 reload하세요.
+
+```bash
+curl -fsS http://127.0.0.1:3000/api/auth/session
+curl -fsS http://127.0.0.1:3002/api/auth/session
+mkdir -p certbot/www/.well-known/acme-challenge
+echo works > certbot/www/.well-known/acme-challenge/develop-test
+curl -fsS http://develop.perabel.net/.well-known/acme-challenge/develop-test
+# works 확인 후
+rm certbot/www/.well-known/acme-challenge/develop-test
+docker compose run --rm --no-deps certbot certonly \
+  --webroot -w /var/www/certbot --cert-name perabel-develop \
+  -d develop.perabel.net --email EMAIL@example.com --agree-tos --non-interactive
+```
+
+4. 프록시 GitHub Actions 저장소 변수 PROXY_DIR에 VM의 프록시 master 체크아웃 절대 경로를 지정합니다. SSH 계정은 비대화식 sudo test가 가능해야 합니다. 병합하면 자동 적용됩니다. 아래는 수동 적용 및 검증 명령입니다.
+
 
 ```bash
 ./scripts/enable-https.sh
 curl -I https://perabel.net
+curl -I https://develop.perabel.net
 curl -I https://api.perabel.net
 curl -I https://front.perabel.net
 curl -I https://game.perabel.net
