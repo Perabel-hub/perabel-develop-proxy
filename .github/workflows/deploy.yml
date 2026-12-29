@@ -1,4 +1,4 @@
-name: Verify and configure develop gateway
+name: Verify and deploy gateway
 on:
   push:
     branches: [develop, master]
@@ -9,13 +9,52 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: bash -n scripts/enable-develop.sh
+        with:
+          persist-credentials: false
+      - run: for script in scripts/*.sh; do bash -n "$script"; done
+      - run: node --test tests/*.test.mjs
+
+  deploy:
+    name: Deploy production gateway
+    needs: verify
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: production-gateway
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Apply the tested gateway release
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.GCP_SSH_KEY }}
+          GCP_HOST: ${{ secrets.GCP_HOST }}
+          GCP_USER: ${{ secrets.GCP_USER }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "${SSH_PRIVATE_KEY:?Set GCP_SSH_KEY}" > ~/.ssh/id_ed25519
+          # The repository is private, so the files are sent over SSH instead of cloned on the VM.
+          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "${GCP_USER:?Set GCP_USER}@${GCP_HOST:?Set GCP_HOST}" '
+            set -eu
+            release=$(mktemp -d)
+            trap "rm -rf \"$release\"" EXIT
+            tar -xzf - -C "$release"
+            bash "$release/scripts/deploy-gateway.sh" "$release"
+          '
+
   deploy-develop:
+    name: Install develop vhost
     needs: verify
     if: github.ref == 'refs/heads/develop' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     concurrency:
       group: develop-gateway
       cancel-in-progress: false
