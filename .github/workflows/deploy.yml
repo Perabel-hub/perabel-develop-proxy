@@ -1,53 +1,36 @@
-name: Deploy to GCP
-
+name: Verify and configure develop gateway
 on:
   push:
-    branches:
-      - master
+    branches: [develop, master]
+  pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
-concurrency:
-  group: production-deploy
-  cancel-in-progress: false
-
 jobs:
-  deploy:
+  verify:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Configure SSH
+      - uses: actions/checkout@v4
+      - run: bash -n scripts/enable-develop.sh
+  deploy-develop:
+    needs: verify
+    if: github.ref == 'refs/heads/develop' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: develop-gateway
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install develop vhost
         env:
           SSH_PRIVATE_KEY: ${{ secrets.GCP_SSH_KEY }}
-        run: |
-          set -euo pipefail
-
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-
-          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-
-      - name: Deploy on GCP
-        env:
           GCP_HOST: ${{ secrets.GCP_HOST }}
           GCP_USER: ${{ secrets.GCP_USER }}
         run: |
-          ssh -i ~/.ssh/id_ed25519 \
-              -o IdentitiesOnly=yes \
-              -o BatchMode=yes \
-              -o StrictHostKeyChecking=accept-new \
-              "$GCP_USER@$GCP_HOST" 'bash -se' <<'EOF'
-            set -euo pipefail
-
-            cd ~/backend
-
-            git fetch origin master
-            git reset --hard origin/master
-
-            docker compose up -d --build --remove-orphans
-
-            docker compose ps
-          EOF
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "${SSH_PRIVATE_KEY:?Set GCP_SSH_KEY}" > ~/.ssh/id_ed25519
+          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "${GCP_USER:?Set GCP_USER}@${GCP_HOST:?Set GCP_HOST}" 'bash -se' < scripts/enable-develop.sh
