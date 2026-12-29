@@ -1,2 +1,3 @@
 /nginx/conf.d/profile-cdn.conf
 /nginx/conf.d/profile-cdn.conf.previous
+/nginx/maintenance/enabled
