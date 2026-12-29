@@ -6,6 +6,13 @@
 
 GCP Linux VM에서 Frontend(`perabel.net` → `127.0.0.1:3000`) 및 Central Backend(`game.perabel.net` → `127.0.0.1:3001`)를 HTTPS로 서비스하는 독립 Nginx + Certbot 프로젝트.
 
+## 자동 배포
+
+- `develop`에 병합하면 `develop.perabel.net` 설정을 서버에 적용합니다(`scripts/enable-develop.sh`).
+- `master`에 병합하면 운영 게이트웨이 설정을 적용합니다(`scripts/deploy-gateway.sh`). 새 설정을 먼저 검사하고, 실패하면 이전 파일로 되돌립니다. 이전 파일은 서버의 `~/.perabel-gateway-backup`에 남습니다.
+- 인증서, `develop.conf`, `profile-cdn.conf`, 점검 플래그(`nginx/maintenance/enabled`)는 건드리지 않습니다.
+- 저장소 Actions Secrets에 backend와 같은 `GCP_HOST`, `GCP_USER`, `GCP_SSH_KEY`가 필요합니다.
+
 ## 전제 조건
 
 - Docker Engine + Docker Compose 플러그인 설치

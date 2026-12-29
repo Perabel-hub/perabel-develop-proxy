@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install only the develop vhost into the already-running gateway. Do not replace production config.
 set -euo pipefail
+# This script arrives on stdin (bash -s), so docker must not read stdin or it swallows the remaining lines.
 exec 9>"$HOME/.perabel-deploy.lock"
 flock -w 900 9
 container=$(docker ps --filter label=com.docker.compose.project=perabel-develop-proxy --filter label=com.docker.compose.service=nginx --format '{{.ID}}')
@@ -14,11 +15,11 @@ if [[ -f "$conf" ]]; then cp "$conf" "$backup"; had_conf=1; else had_conf=0; fi
 cleanup() { rm -f "$backup"; }
 trap cleanup EXIT
 apply() {
-  if ! docker compose exec -T nginx nginx -t; then
+  if ! docker compose exec -T nginx nginx -t </dev/null; then
     if [[ "$had_conf" == 1 ]]; then cp "$backup" "$conf"; else rm -f "$conf"; fi
     return 1
   fi
-  docker compose exec -T nginx nginx -s reload
+  docker compose exec -T nginx nginx -s reload </dev/null
 }
 # Certbot uses the existing gateway webroot; no production certificate modifications.
 if ! sudo test -f certbot/conf/live/perabel-develop/fullchain.pem; then
@@ -34,7 +35,7 @@ server {
 }
 NGINX
   apply
-  docker compose run --rm --no-deps certbot certonly --webroot -w /var/www/certbot --cert-name perabel-develop -d develop.perabel.net --non-interactive --agree-tos --keep-until-expiring
+  docker compose run --rm --no-deps certbot certonly --webroot -w /var/www/certbot --cert-name perabel-develop -d develop.perabel.net --non-interactive --agree-tos --keep-until-expiring </dev/null
 fi
 cat > "$conf" <<'NGINX'
 server {
