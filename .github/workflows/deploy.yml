@@ -33,21 +33,20 @@ jobs:
       - name: Apply the tested gateway release
         env:
           SSH_PRIVATE_KEY: ${{ secrets.GCP_SSH_KEY }}
-          GCP_HOST: ${{ secrets.GCP_HOST }}
           GCP_USER: ${{ secrets.GCP_USER }}
         run: |
           set -euo pipefail
-          umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "${SSH_PRIVATE_KEY:?Set GCP_SSH_KEY}" > ~/.ssh/id_ed25519
+          source scripts/gateway-ssh.sh
           # The repository is private, so the files are sent over SSH instead of cloned on the VM.
-          git archive --format=tar.gz HEAD | ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "${GCP_USER:?Set GCP_USER}@${GCP_HOST:?Set GCP_HOST}" '
+          git archive --format=tar.gz HEAD | "${gateway_ssh[@]}" '
             set -eu
             release=$(mktemp -d)
             trap "rm -rf \"$release\"" EXIT
             tar -xzf - -C "$release"
             bash "$release/scripts/deploy-gateway.sh" "$release"
           '
+      - name: Verify public production routes
+        run: bash scripts/check-routes.sh master
 
   deploy-develop:
     name: Install develop vhost
@@ -65,11 +64,10 @@ jobs:
       - name: Install develop vhost
         env:
           SSH_PRIVATE_KEY: ${{ secrets.GCP_SSH_KEY }}
-          GCP_HOST: ${{ secrets.GCP_HOST }}
           GCP_USER: ${{ secrets.GCP_USER }}
         run: |
           set -euo pipefail
-          umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "${SSH_PRIVATE_KEY:?Set GCP_SSH_KEY}" > ~/.ssh/id_ed25519
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "${GCP_USER:?Set GCP_USER}@${GCP_HOST:?Set GCP_HOST}" 'bash -se' < scripts/enable-develop.sh
+          source scripts/gateway-ssh.sh
+          "${gateway_ssh[@]}" 'bash -se' < scripts/enable-develop.sh
+      - name: Verify public development routes
+        run: bash scripts/check-routes.sh develop
