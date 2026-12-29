@@ -4,7 +4,7 @@
 
 ## 1. DNS 및 Google OAuth 준비
 
-- 도메인 DNS 관리 화면에서 `@`, `api`, `game`의 A 레코드를 **같은 GCP VM 고정 외부 IPv4**로 설정합니다. CDN 사용 시 `cdn`도 추가합니다. VM에서 TCP 80/443이 열려 있는지 확인합니다. IPv6가 구성되지 않았다면 새 도메인에 AAAA를 추가하지 않습니다.
+- 도메인 DNS 관리 화면에서 `@`, `front`, `api`, `game`의 A 레코드를 **같은 GCP VM 고정 외부 IPv4**로 설정합니다. CDN 사용 시 `cdn`도 추가합니다. VM에서 TCP 80/443이 열려 있는지 확인합니다. IPv6가 구성되지 않았다면 새 도메인에 AAAA를 추가하지 않습니다.
 - Google Auth Platform의 기존 웹 OAuth 클라이언트에 `https://perabel.net/api/auth/callback`을 승인된 리디렉션 URI로 추가합니다. 승인된 JavaScript 원본을 사용 중이면 `https://perabel.net`을 추가하고, Branding의 승인된 도메인에도 `perabel.net`을 등록/인증합니다. 기존 클라이언트 ID와 시크릿은 유지합니다. 전환이 완료되기 전 기존 URI를 삭제하지 않습니다.
 - GitHub Actions의 `GCP_HOST`가 이전 도메인이라면 VM 고정 IP 또는 새 호스트 이름으로 수정합니다. IP 변경 시 SSH 호스트 키를 별도로 확인합니다.
 
@@ -14,7 +14,7 @@
 
 세 저장소를 현재 upstream에서 갱신합니다. 로컬 `.env`는 Git에 포함되지 않으므로 운영 VM에서도 아래 설정을 별도로 변경해야 합니다.
 
-현재 프록시 저장소는 `main`을 사용하지만 기존 배포 workflow는 `master`와 `~/backend`를 대상으로 하고 있습니다. 이 이전 작업에서는 프록시 push만으로 운영 Nginx가 반영된다고 가정하지 않고 아래의 수동 절차로 적용합니다.
+프록시 저장소의 `master` 배포는 실행 중인 게이트웨이의 설정만 바꾸고 인증서는 발급하지 않습니다. 인증서 발급은 아래의 수동 절차로 진행합니다.
 
 ## 3. 인증서 발급과 Nginx 전환
 
@@ -28,17 +28,17 @@ docker compose exec -T nginx nginx -t
 docker compose exec -T nginx nginx -s reload
 mkdir -p certbot/www/.well-known/acme-challenge
 echo works > certbot/www/.well-known/acme-challenge/migration-test
-for host in perabel.net api.perabel.net game.perabel.net; do
+for host in perabel.net front.perabel.net api.perabel.net game.perabel.net; do
   curl -fsS "http://$host/.well-known/acme-challenge/migration-test" || break
 done
 ```
 
-세 주소 모두 `works`가 반환되는지 확인한 후 본인의 이메일을 입력해 인증서를 발급합니다.
+네 주소 모두 `works`가 반환되는지 확인한 후 본인의 이메일을 입력해 인증서를 발급합니다.
 
 ```bash
 docker compose run --rm --no-deps certbot certonly --renew-with-new-domains \
   --webroot -w /var/www/certbot --cert-name perabel-net-web \
-  -d perabel.net -d api.perabel.net -d game.perabel.net \
+  -d perabel.net -d front.perabel.net -d api.perabel.net -d game.perabel.net \
   --email YOUR_EMAIL --agree-tos --non-interactive
 bash scripts/enable-https.sh
 ```

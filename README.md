@@ -6,17 +6,27 @@
 
 GCP Linux VM에서 Frontend(`perabel.net` → `127.0.0.1:3000`) 및 Central Backend(`game.perabel.net` → `127.0.0.1:3001`)를 HTTPS로 서비스하는 독립 Nginx + Certbot 프로젝트.
 
+## 자동 배포
+
+- `develop`에 병합하면 `develop.perabel.net` 설정을 서버에 적용합니다(`scripts/enable-develop.sh`).
+- `master`에 병합하면 운영 게이트웨이 설정을 적용합니다(`scripts/deploy-gateway.sh`). 새 설정을 먼저 검사하고, 실패하면 이전 파일로 되돌립니다. 이전 파일은 서버의 `~/.perabel-gateway-backup`에 남습니다.
+- 인증서, `develop.conf`, `profile-cdn.conf`, 점검 플래그(`nginx/maintenance/enabled`)는 건드리지 않습니다.
+- 저장소 Actions Secrets에 backend와 같은 `GCP_HOST`, `GCP_USER`, `GCP_SSH_KEY`가 필요합니다.
+
 ## 전제 조건
 
 - Docker Engine + Docker Compose 플러그인 설치
-- 세 도메인 A 레코드가 VM의 고정 공인 IPv4로 연결됨 (AAAA 레코드가 있다면 IPv6도 유효해야 함)
+- `perabel.net`, `front.perabel.net`, `api.perabel.net`, `game.perabel.net`의 A 레코드가 VM의 고정 공인 IPv4로 연결됨 (AAAA 레코드가 있다면 IPv6도 유효해야 함)
 - GCP VPC 방화벽의 TCP 80/443 인바운드 허용
 - 서버에서 80/443을 점유 중인 다른 Nginx/Apache/Compose 컨테이너 종료 또는 통합
 - Frontend 및 Central Backend는 각각 호스트 `127.0.0.1:3000`, `127.0.0.1:3001`에서 접근 가능
 
 ## 1. 부팅 (HTTP)
 
+인증서가 없는 새 서버에서만 실행합니다. 저장소의 기본 설정은 HTTPS이므로, 먼저 80 포트 전용 설정으로 바꿔야 Nginx가 시작됩니다.
+
 ```bash
+cp nginx/templates/http.conf nginx/conf.d/perabel.conf
 docker compose config --quiet
 docker compose up -d nginx
 docker compose exec -T nginx nginx -t
@@ -29,10 +39,11 @@ mkdir -p certbot/www/.well-known/acme-challenge
 echo works > certbot/www/.well-known/acme-challenge/test
 curl -f http://perabel.net/.well-known/acme-challenge/test
 curl -f http://api.perabel.net/.well-known/acme-challenge/test
+curl -f http://front.perabel.net/.well-known/acme-challenge/test
 curl -f http://game.perabel.net/.well-known/acme-challenge/test
 ```
 
-세 URL 모두 `works` 가 반환되어야 합니다. 파일은 확인 후 삭제합니다.
+네 URL 모두 `works` 가 반환되어야 합니다. 파일은 확인 후 삭제합니다.
 
 ## 2. SSL 인증서 최초 발급
 
@@ -42,7 +53,7 @@ curl -f http://game.perabel.net/.well-known/acme-challenge/test
 docker compose run --rm --no-deps certbot certonly --renew-with-new-domains \
   --webroot -w /var/www/certbot \
   --cert-name perabel-net-web \
-  -d perabel.net -d game.perabel.net -d api.perabel.net \
+  -d perabel.net -d front.perabel.net -d game.perabel.net -d api.perabel.net \
   --email EMAIL@example.com --agree-tos --no-eff-email --non-interactive
 ```
 
@@ -52,6 +63,7 @@ docker compose run --rm --no-deps certbot certonly --renew-with-new-domains \
 ./scripts/enable-https.sh
 curl -I https://perabel.net
 curl -I https://api.perabel.net
+curl -I https://front.perabel.net
 curl -I https://game.perabel.net
 ```
 
