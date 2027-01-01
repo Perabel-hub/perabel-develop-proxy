@@ -11,7 +11,15 @@ GCP Linux VM에서 Frontend(`perabel.net` → `127.0.0.1:3000`) 및 Central Back
 - `develop`에 병합하면 `develop.perabel.net` 설정을 서버에 적용합니다(`scripts/enable-develop.sh`).
 - `master`에 병합하면 운영 게이트웨이 설정을 적용합니다(`scripts/deploy-gateway.sh`). 새 설정을 먼저 검사하고, 실패하면 이전 파일로 되돌립니다. 이전 파일은 서버의 `~/.perabel-gateway-backup`에 남습니다.
 - 인증서, `develop.conf`, `profile-cdn.conf`, 점검 플래그(`nginx/maintenance/enabled`)는 건드리지 않습니다.
-- 저장소 Actions Secrets에 backend와 같은 `GCP_HOST`, `GCP_USER`, `GCP_SSH_KEY`가 필요합니다.
+- 두 배포 작업은 같은 VM의 `perabel.net`으로 SSH 접속합니다. Actions Secrets에 VM 계정명 `GCP_USER`와 개인 키 `GCP_SSH_KEY`를 설정합니다. 서버 키 교체 시 GCP 콘솔에서 공개 키를 확인한 뒤 `.github/gateway_known_hosts`를 갱신합니다.
+- 배포 후 Actions 러너가 해당 환경의 공개 세션 API와 Socket.IO 연결을 검사합니다.
+
+| 브랜치 | 웹 도메인과 VM 포트 | 게임 연결과 VM 포트 | 앱 배치 |
+| --- | --- | --- | --- |
+| master | perabel.net → 3000 | game.perabel.net → 3001 | ~/frontend, ~/backend 및 형제 게임 저장소 |
+| develop | develop.perabel.net → 3100 | 같은 도메인의 /socket.io/ → 3101 | ~/perabel-develop 아래 전용 체크아웃과 Compose 프로젝트 perabel-develop |
+
+개발 도메인의 A 레코드는 운영 도메인과 같은 VM을 가리켜야 합니다. 백엔드 develop 워크플로가 전용 MongoDB 볼륨, NATS 및 ~/.config/perabel/develop.env를 준비합니다. 개발 게이트웨이 워크플로는 별도 인증서 perabel-develop을 발급하고 공유 Nginx의 개발 가상 호스트를 설치합니다.
 
 ## 전제 조건
 
